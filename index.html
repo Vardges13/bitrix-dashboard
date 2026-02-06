@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitrix24 Sales Funnel Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.2rem;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+        
+        .header .subtitle {
+            color: #888;
+            font-size: 0.9rem;
+        }
+        
+        .header .last-update {
+            color: #666;
+            font-size: 0.8rem;
+            margin-top: 5px;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .card h2 {
+            font-size: 1.1rem;
+            color: #aaa;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .card h2 .icon {
+            font-size: 1.3rem;
+        }
+        
+        /* Funnel Styles */
+        .funnel {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .funnel-stage {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            transition: transform 0.2s, background 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .funnel-stage:hover {
+            transform: translateX(5px);
+            background: rgba(255, 255, 255, 0.08);
+        }
+        
+        .funnel-stage .bar {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            opacity: 0.3;
+            border-radius: 10px;
+        }
+        
+        .funnel-stage .stage-name {
+            flex: 1;
+            font-size: 0.95rem;
+            z-index: 1;
+        }
+        
+        .funnel-stage .stage-count {
+            font-size: 1.4rem;
+            font-weight: 700;
+            z-index: 1;
+        }
+        
+        .funnel-stage .stage-percent {
+            font-size: 0.8rem;
+            color: #888;
+            min-width: 50px;
+            text-align: right;
+            z-index: 1;
+        }
+        
+        /* Stage colors */
+        .stage-new { --color: #3498db; }
+        .stage-need { --color: #9b59b6; }
+        .stage-kp { --color: #e67e22; }
+        .stage-booked { --color: #1abc9c; }
+        .stage-mail { --color: #f39c12; }
+        .stage-won { --color: #27ae60; }
+        .stage-lose { --color: #e74c3c; }
+        
+        .funnel-stage .bar { background: var(--color); }
+        .funnel-stage .stage-count { color: var(--color); }
+        
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+        
+        .stat-box {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .stat-box .value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+        
+        .stat-box .label {
+            font-size: 0.85rem;
+            color: #888;
+        }
+        
+        .stat-box.conversion .value { color: #27ae60; }
+        .stat-box.total .value { color: #3498db; }
+        .stat-box.won .value { color: #1abc9c; }
+        .stat-box.active .value { color: #f39c12; }
+        
+        /* Top Deals */
+        .top-deals {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .deal-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            transition: background 0.2s;
+        }
+        
+        .deal-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+        
+        .deal-rank {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+        
+        .deal-rank.gold { background: linear-gradient(135deg, #f9d423, #ff4e00); }
+        .deal-rank.silver { background: linear-gradient(135deg, #bdc3c7, #2c3e50); }
+        .deal-rank.bronze { background: linear-gradient(135deg, #cd7f32, #8b4513); }
+        
+        .deal-info {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .deal-title {
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .deal-stage {
+            font-size: 0.75rem;
+            color: #888;
+        }
+        
+        .deal-amount {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #27ae60;
+        }
+        
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            height: 250px;
+        }
+        
+        /* Loading */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 200px;
+            color: #666;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 15px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Error */
+        .error {
+            background: rgba(231, 76, 60, 0.2);
+            border: 1px solid #e74c3c;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            color: #e74c3c;
+        }
+        
+        /* Wide card */
+        .card.wide {
+            grid-column: span 2;
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            .card.wide {
+                grid-column: span 1;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚀 OnlineTurPlus — Воронка продаж</h1>
+        <div class="subtitle">Bitrix24 CRM Dashboard</div>
+        <div class="last-update" id="lastUpdate">Загрузка...</div>
+    </div>
+    
+    <div class="dashboard">
+        <!-- Stats Overview -->
+        <div class="card">
+            <h2><span class="icon">📊</span> Общая статистика</h2>
+            <div class="stats-grid" id="statsGrid">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+        
+        <!-- Funnel -->
+        <div class="card">
+            <h2><span class="icon">🎯</span> Воронка продаж</h2>
+            <div class="funnel" id="funnel">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+        
+        <!-- Monthly Chart -->
+        <div class="card wide">
+            <h2><span class="icon">📈</span> Выигранные сделки по месяцам</h2>
+            <div class="chart-container">
+                <canvas id="monthlyChart"></canvas>
+            </div>
+        </div>
+        
+        <!-- Top Deals -->
+        <div class="card">
+            <h2><span class="icon">💎</span> Топ-5 сделок в работе</h2>
+            <div class="top-deals" id="topDeals">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'https://onlineturplus.bitrix24.ru/rest/1/2grdams84czxo5h8';
+        
+        const STAGES = {
+            'NEW': { name: 'Новая заявка', class: 'stage-new' },
+            '1': { name: 'Потребность выявлена', class: 'stage-need' },
+            'PREPARATION': { name: 'КП отправлено', class: 'stage-kp' },
+            'EXECUTING': { name: 'Забронировал', class: 'stage-booked' },
+            'UC_XNZB94': { name: 'Рассылка + ДР', class: 'stage-mail' },
+            'WON': { name: '✈️ Улетел / WON', class: 'stage-won' },
+            'LOSE': { name: '❌ LOSE', class: 'stage-lose' }
+        };
+        
+        const STAGE_ORDER = ['NEW', '1', 'PREPARATION', 'EXECUTING', 'UC_XNZB94', 'WON', 'LOSE'];
+        
+        async function fetchDeals() {
+            let allDeals = [];
+            let start = 0;
+            
+            while (true) {
+                const response = await fetch(`${API_BASE}/crm.deal.list.json?start=${start}&select[]=ID&select[]=TITLE&select[]=OPPORTUNITY&select[]=STAGE_ID&select[]=CLOSEDATE&select[]=DATE_CREATE`);
+                const data = await response.json();
+                
+                if (data.result) {
+                    allDeals = allDeals.concat(data.result);
+                }
+                
+                if (data.next) {
+                    start = data.next;
+                } else {
+                    break;
+                }
+            }
+            
+            return allDeals;
+        }
+        
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('ru-RU', {
+                style: 'currency',
+                currency: 'RUB',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(amount);
+        }
+        
+        function renderStats(deals) {
+            const total = deals.length;
+            const won = deals.filter(d => d.STAGE_ID === 'WON').length;
+            const lost = deals.filter(d => d.STAGE_ID === 'LOSE').length;
+            const active = total - won - lost;
+            const conversion = total > 0 ? ((won / (won + lost)) * 100).toFixed(1) : 0;
+            
+            document.getElementById('statsGrid').innerHTML = `
+                <div class="stat-box total">
+                    <div class="value">${total}</div>
+                    <div class="label">Всего сделок</div>
+                </div>
+                <div class="stat-box active">
+                    <div class="value">${active}</div>
+                    <div class="label">В работе</div>
+                </div>
+                <div class="stat-box won">
+                    <div class="value">${won}</div>
+                    <div class="label">Выиграно</div>
+                </div>
+                <div class="stat-box conversion">
+                    <div class="value">${conversion}%</div>
+                    <div class="label">Конверсия</div>
+                </div>
+            `;
+        }
+        
+        function renderFunnel(deals) {
+            const counts = {};
+            STAGE_ORDER.forEach(s => counts[s] = 0);
+            
+            deals.forEach(d => {
+                if (counts[d.STAGE_ID] !== undefined) {
+                    counts[d.STAGE_ID]++;
+                }
+            });
+            
+            const maxCount = Math.max(...Object.values(counts), 1);
+            const total = deals.length || 1;
+            
+            const funnelHtml = STAGE_ORDER.map(stageId => {
+                const stage = STAGES[stageId];
+                const count = counts[stageId];
+                const percent = ((count / total) * 100).toFixed(1);
+                const barWidth = (count / maxCount) * 100;
+                
+                return `
+                    <div class="funnel-stage ${stage.class}">
+                        <div class="bar" style="width: ${barWidth}%"></div>
+                        <span class="stage-name">${stage.name}</span>
+                        <span class="stage-count">${count}</span>
+                        <span class="stage-percent">${percent}%</span>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('funnel').innerHTML = funnelHtml;
+        }
+        
+        function renderMonthlyChart(deals) {
+            const wonDeals = deals.filter(d => d.STAGE_ID === 'WON' && d.CLOSEDATE);
+            const monthlyData = {};
+            
+            wonDeals.forEach(d => {
+                const date = new Date(d.CLOSEDATE);
+                const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+                if (!monthlyData[key]) {
+                    monthlyData[key] = { count: 0, amount: 0 };
+                }
+                monthlyData[key].count++;
+                monthlyData[key].amount += parseFloat(d.OPPORTUNITY) || 0;
+            });
+            
+            const sortedMonths = Object.keys(monthlyData).sort().slice(-12);
+            const labels = sortedMonths.map(m => {
+                const [y, mo] = m.split('-');
+                const months = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+                return `${months[parseInt(mo) - 1]} ${y.slice(2)}`;
+            });
+            
+            const counts = sortedMonths.map(m => monthlyData[m].count);
+            const amounts = sortedMonths.map(m => monthlyData[m].amount);
+            
+            const ctx = document.getElementById('monthlyChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Кол-во сделок',
+                            data: counts,
+                            backgroundColor: 'rgba(39, 174, 96, 0.8)',
+                            borderRadius: 6,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Сумма (₽)',
+                            data: amounts,
+                            type: 'line',
+                            borderColor: '#00d4ff',
+                            backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            labels: { color: '#aaa' }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    if (context.dataset.label === 'Сумма (₽)') {
+                                        return 'Сумма: ' + formatCurrency(context.raw);
+                                    }
+                                    return context.dataset.label + ': ' + context.raw;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: '#888' },
+                            grid: { color: 'rgba(255,255,255,0.05)' }
+                        },
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            ticks: { color: '#888' },
+                            grid: { color: 'rgba(255,255,255,0.05)' }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            ticks: {
+                                color: '#00d4ff',
+                                callback: v => (v / 1000000).toFixed(1) + 'M'
+                            },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function renderTopDeals(deals) {
+            const activeDeals = deals
+                .filter(d => !['WON', 'LOSE'].includes(d.STAGE_ID))
+                .sort((a, b) => (parseFloat(b.OPPORTUNITY) || 0) - (parseFloat(a.OPPORTUNITY) || 0))
+                .slice(0, 5);
+            
+            if (activeDeals.length === 0) {
+                document.getElementById('topDeals').innerHTML = '<div style="color:#666;text-align:center">Нет активных сделок</div>';
+                return;
+            }
+            
+            const html = activeDeals.map((deal, i) => {
+                const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '';
+                const stage = STAGES[deal.STAGE_ID] || { name: deal.STAGE_ID };
+                
+                return `
+                    <div class="deal-item">
+                        <div class="deal-rank ${rankClass}">${i + 1}</div>
+                        <div class="deal-info">
+                            <div class="deal-title">${deal.TITLE || 'Без названия'}</div>
+                            <div class="deal-stage">${stage.name}</div>
+                        </div>
+                        <div class="deal-amount">${formatCurrency(parseFloat(deal.OPPORTUNITY) || 0)}</div>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('topDeals').innerHTML = html;
+        }
+        
+        async function init() {
+            try {
+                const deals = await fetchDeals();
+                
+                renderStats(deals);
+                renderFunnel(deals);
+                renderMonthlyChart(deals);
+                renderTopDeals(deals);
+                
+                document.getElementById('lastUpdate').textContent = 
+                    `Обновлено: ${new Date().toLocaleString('ru-RU')} • ${deals.length} сделок`;
+                    
+            } catch (error) {
+                console.error('Error:', error);
+                document.querySelectorAll('.loading').forEach(el => {
+                    el.innerHTML = `<div class="error">Ошибка загрузки: ${error.message}</div>`;
+                });
+            }
+        }
+        
+        init();
+        
+        // Auto-refresh every 5 minutes
+        setInterval(init, 5 * 60 * 1000);
+    </script>
+</body>
+</html>
